@@ -176,6 +176,7 @@ export class JimpitanService {
       });
     }
 
+    reports.sort((a, b) => a.nama_warga.localeCompare(b.nama_warga, "id-ID"));
     return { reports, currentTarget: currentMonthTarget };
   }
 
@@ -287,6 +288,7 @@ export class JimpitanService {
       });
     }
 
+    reports.sort((a, b) => a.nama_warga.localeCompare(b.nama_warga, "id-ID"));
     return { reports, targetTahunIni };
   }
 

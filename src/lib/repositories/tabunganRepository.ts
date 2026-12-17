@@ -161,8 +161,8 @@ export class TabunganRepository {
         ...docSnap.data()
       })) as TabunganAccount[];
 
-      // Sort in-memory: saldo terbanyak di atas
-      results.sort((a, b) => b.saldo - a.saldo);
+      // Sort in-memory: nama_lengkap ASC (abjad)
+      results.sort((a, b) => (a.nama_lengkap || "").localeCompare(b.nama_lengkap || "", "id-ID"));
       
       callback(results);
     }, (error) => {

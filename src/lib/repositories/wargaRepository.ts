@@ -46,8 +46,8 @@ export class WargaRepository {
       } as Warga;
     });
 
-    // Sort in-memory: createdAt DESC
-    return results.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    // Sort in-memory: nama_lengkap ASC (abjad)
+    return results.sort((a, b) => a.nama_lengkap.localeCompare(b.nama_lengkap, "id-ID"));
   }
 
   /**
@@ -72,7 +72,8 @@ export class WargaRepository {
       } as Warga;
     });
 
-    return results.sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
+    // Sort in-memory: nama_lengkap ASC (abjad)
+    return results.sort((a, b) => a.nama_lengkap.localeCompare(b.nama_lengkap, "id-ID"));
   }
 
   /**
@@ -225,7 +226,7 @@ export class WargaRepository {
       }) as Warga[];
 
       // Sort in-memory: nama_lengkap ASC
-      data.sort((a, b) => a.nama_lengkap.localeCompare(b.nama_lengkap));
+      data.sort((a, b) => a.nama_lengkap.localeCompare(b.nama_lengkap, "id-ID"));
       
       callback(data);
     }, (error) => {

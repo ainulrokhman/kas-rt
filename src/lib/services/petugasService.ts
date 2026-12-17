@@ -17,7 +17,7 @@ export class PetugasService {
     // Buat Map warga untuk lookup O(1)
     const wargaMap = new Map(wargaList.map((w) => [w.id, w]));
 
-    // Join data petugas dengan warga (in-memory)
+    // Join data petugas dengan warga (in-memory), urut abjad nama
     return petugasList
       .map((p) => {
         const warga = wargaMap.get(p.warga_id);
@@ -28,7 +28,8 @@ export class PetugasService {
           nomor_hp: warga.nomor_hp,
         } as PetugasWithWarga;
       })
-      .filter((p): p is PetugasWithWarga => p !== null);
+      .filter((p): p is PetugasWithWarga => p !== null)
+      .sort((a, b) => a.nama_lengkap.localeCompare(b.nama_lengkap, "id-ID"));
   }
 
   /**
@@ -107,7 +108,8 @@ export class PetugasService {
             nomor_hp: warga.nomor_hp,
           } as PetugasWithWarga;
         })
-        .filter((p): p is PetugasWithWarga => p !== null);
+        .filter((p): p is PetugasWithWarga => p !== null)
+        .sort((a, b) => a.nama_lengkap.localeCompare(b.nama_lengkap, "id-ID"));
       callback(joined);
     };
 
