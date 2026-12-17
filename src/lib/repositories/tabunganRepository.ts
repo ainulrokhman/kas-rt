@@ -12,6 +12,7 @@ import {
 } from "firebase/firestore";
 import { db } from "@/lib/firebase/config";
 import { TabunganTransaction, TabunganAccount, BulkTabunganInput } from "@/types/tabungan";
+import { assertNotDevReadOnly } from "@/lib/utils/devReadOnly";
 
 export class TabunganRepository {
   private static TX_COLLECTION = "tabungan_transactions";
@@ -25,6 +26,7 @@ export class TabunganRepository {
     inputs: BulkTabunganInput[],
     tanggal: number
   ): Promise<void> {
+    assertNotDevReadOnly();
     if (!db) throw new Error("Firestore instance belum terinisialisasi");
     
     const batch = writeBatch(db);
@@ -67,6 +69,7 @@ export class TabunganRepository {
     inputs: BulkTabunganInput[],
     tanggal: number
   ): Promise<void> {
+    assertNotDevReadOnly();
     if (!db) throw new Error("Firestore instance belum terinisialisasi");
 
     const batch = writeBatch(db);
@@ -111,6 +114,7 @@ export class TabunganRepository {
     nominal: number,
     keterangan: string
   ): Promise<void> {
+    assertNotDevReadOnly();
     if (!db) throw new Error("Firestore instance belum terinisialisasi");
 
     const batch = writeBatch(db);

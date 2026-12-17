@@ -1,6 +1,6 @@
 import { JimpitanRepository } from '@/lib/repositories/jimpitanRepository';
 import { WargaRepository } from '@/lib/repositories/wargaRepository';
-import { JimpitanReportRow, JimpitanWeeklyStatus, JimpitanMonthTarget } from '@/types/jimpitan';
+import { JimpitanReportRow, JimpitanAnnualReportRow, JimpitanWeeklyStatus, JimpitanMonthTarget } from '@/types/jimpitan';
 
 export class JimpitanService {
   /**
@@ -28,9 +28,20 @@ export class JimpitanService {
     // Gabungkan warga aktif dan warga dihapus yang punya data
     const wargasList = [...activeWargas, ...deletedWargas];
     
-    // 4. Akses target bulan ini (otomatis dilock jika belum ada)
-    const currentMonthTarget = await JimpitanRepository.getMonthTarget(targetYearMonth, true);
-    if (!currentMonthTarget) throw new Error("Gagal mengambil/membuat target bulan ini");
+    // 4. Akses target bulan ini (otomatis dilock jika belum ada).
+    // Sesi dev lihat-saja tidak mengunci: getMonthTarget mengembalikan null,
+    // lalu target bulan ini disusun dari nominal global tanpa menulis.
+    let currentMonthTarget = await JimpitanRepository.getMonthTarget(targetYearMonth, true);
+    if (!currentMonthTarget) {
+      const setting = await JimpitanRepository.getGlobalSetting();
+      currentMonthTarget = {
+        id: targetYearMonth,
+        nominal_mingguan: setting.nominal_default,
+        total_kamis: this.countThursdays(targetYearMonth),
+        lokasi_tahlil: {},
+        createdAt: 0
+      };
+    }
 
     // 5. Dapatkan semua target hingga bulan ini untuk perhitungan potongan saldo
     const targets = await JimpitanRepository.getAllTargetsUpToMonth(targetYearMonth);
@@ -166,6 +177,117 @@ export class JimpitanService {
     }
 
     return { reports, currentTarget: currentMonthTarget };
+  }
+
+  /**
+   * Men-generate laporan tahunan Jimpitan per warga.
+   * Keterangan lunas/kurang memperhitungkan saldo: saldo akhir tahun =
+   * saldo awal tahun + setoran tahun ini - target tahun ini.
+   * @param year tahun terpilih, misal 2026
+   */
+  static async getLaporanTahunan(year: number): Promise<{ reports: JimpitanAnnualReportRow[], targetTahunIni: number }> {
+    const yearStr = String(year);
+    const endYearMonth = `${yearStr}-12`;
+
+    // 1. Warga aktif + warga terhapus yang punya transaksi (pola sama laporan bulanan)
+    const activeWargas = await WargaRepository.getAll();
+    const transactions = await JimpitanRepository.getTransactionsUpToMonth(endYearMonth);
+
+    const activeWargaIds = new Set(activeWargas.map(w => w.id));
+    const deletedWargaIdsWithData = new Set(
+      transactions
+        .filter(t => !activeWargaIds.has(t.warga_id))
+        .map(t => t.warga_id)
+    );
+    const deletedWargas = await WargaRepository.getByIds(Array.from(deletedWargaIdsWithData));
+    const wargasList = [...activeWargas, ...deletedWargas];
+
+    // 2. Target tiap bulan dari awal jimpitan sampai Desember tahun terpilih.
+    // Bulan tanpa snapshot target memakai nominal global (pola sama laporan bulanan).
+    // Laporan tahunan tidak mengunci target bulan apa pun.
+    const targets = await JimpitanRepository.getAllTargetsUpToMonth(endYearMonth);
+    const targetMap = new Map<string, JimpitanMonthTarget>();
+    targets.forEach(t => targetMap.set(t.id, t));
+
+    let startYearMonth = `${yearStr}-01`;
+    if (transactions.length > 0) {
+      startYearMonth = transactions.reduce((min, t) => t.bulan_tahun < min ? t.bulan_tahun : min, transactions[0].bulan_tahun);
+    }
+    if (startYearMonth > endYearMonth) startYearMonth = endYearMonth;
+
+    const globalSetting = await JimpitanRepository.getGlobalSetting();
+    const finalTargets = this.getMonthsRange(startYearMonth, endYearMonth).map(ym => {
+      if (targetMap.has(ym)) return targetMap.get(ym)!;
+      return {
+        id: ym,
+        nominal_mingguan: globalSetting.nominal_default,
+        total_kamis: this.countThursdays(ym),
+        createdAt: 0
+      };
+    });
+
+    // Target sebelum tahun ini dan target tahun ini (berlaku sama tiap warga)
+    let targetSebelumTahunIni = 0;
+    let targetTahunIni = 0;
+    const targetPerBulan = Array.from({ length: 12 }, () => 0);
+    for (const t of finalTargets) {
+      const nominalBulan = t.nominal_mingguan * t.total_kamis;
+      if (t.id < `${yearStr}-01`) {
+        targetSebelumTahunIni += nominalBulan;
+      } else {
+        targetTahunIni += nominalBulan;
+        const monthIndex = parseInt(t.id.slice(5, 7), 10) - 1;
+        if (monthIndex >= 0 && monthIndex < 12) targetPerBulan[monthIndex] = nominalBulan;
+      }
+    }
+
+    // 3. Kalkulasi per warga
+    const reports: JimpitanAnnualReportRow[] = [];
+    for (const warga of wargasList) {
+      const wargaTxs = transactions.filter(t => t.warga_id === warga.id);
+
+      const nominalPerBulan = Array.from({ length: 12 }, () => 0);
+      let setoranSebelumTahunIni = 0;
+      for (const tx of wargaTxs) {
+        if (tx.bulan_tahun < `${yearStr}-01`) {
+          setoranSebelumTahunIni += tx.nominal;
+        } else if (tx.bulan_tahun.startsWith(`${yearStr}-`)) {
+          const monthIndex = parseInt(tx.bulan_tahun.slice(5, 7), 10) - 1;
+          if (monthIndex >= 0 && monthIndex < 12) nominalPerBulan[monthIndex] += tx.nominal;
+        }
+      }
+      const totalMasukTahunIni = nominalPerBulan.reduce((sum, n) => sum + n, 0);
+
+      // Warga dikecualikan tanpa setoran tahun ini tidak ditampilkan
+      // (pola sama laporan bulanan).
+      if (warga.dikecualikan_jimpitan && totalMasukTahunIni === 0) {
+        continue;
+      }
+
+      const saldoAwalTahun = setoranSebelumTahunIni - targetSebelumTahunIni;
+      const saldoAkhirTahun = saldoAwalTahun + totalMasukTahunIni - targetTahunIni;
+
+      // Warga terhapus hanya tampil bila ada setoran tahun ini atau saldo tidak nol
+      // (pola sama laporan bulanan).
+      if (warga.isDeleted && totalMasukTahunIni === 0 && saldoAkhirTahun === 0) {
+        continue;
+      }
+
+      reports.push({
+        warga_id: warga.id,
+        nama_warga: `${warga.nama_lengkap}${warga.isDeleted ? ' (Non-aktif)' : ''}`,
+        nominal_per_bulan: nominalPerBulan,
+        target_per_bulan: targetPerBulan,
+        total_masuk_tahun_ini: totalMasukTahunIni,
+        target_tahun_ini: targetTahunIni,
+        saldo_awal_tahun: saldoAwalTahun,
+        saldo_akhir_tahun: saldoAkhirTahun,
+        keterangan: saldoAkhirTahun >= 0 ? 'LUNAS' : 'KURANG',
+        nominal_kekurangan: saldoAkhirTahun < 0 ? -saldoAkhirTahun : 0
+      });
+    }
+
+    return { reports, targetTahunIni };
   }
 
   // Utility List Range YYYY-MM

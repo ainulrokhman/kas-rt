@@ -13,6 +13,7 @@ import {
 } from "firebase/firestore";
 import { db } from "@/lib/firebase/config";
 import { Warga, WargaInput } from "@/types/warga";
+import { assertNotDevReadOnly } from "@/lib/utils/devReadOnly";
 
 const COLLECTION_NAME = "warga";
 
@@ -110,6 +111,7 @@ export class WargaRepository {
    * Menambahkan data warga baru
    */
   static async create(data: WargaInput): Promise<string> {
+    assertNotDevReadOnly();
     if (!db) throw new Error("Firestore instance belum terinisialisasi");
 
     // Sanitasi data: pastikan tidak ada spasi di awal/akhir
@@ -131,6 +133,7 @@ export class WargaRepository {
    * Mengubah data warga yang sudah ada
    */
   static async update(id: string, data: Partial<WargaInput>): Promise<void> {
+    assertNotDevReadOnly();
     if (!db) throw new Error("Firestore instance belum terinisialisasi");
 
     const updateData: Record<string, unknown> = {
@@ -150,6 +153,7 @@ export class WargaRepository {
    * Menghapus data warga
    */
   static async delete(id: string): Promise<void> {
+    assertNotDevReadOnly();
     if (!db) throw new Error("Firestore instance belum terinisialisasi");
 
     const docRef = doc(db, COLLECTION_NAME, id);
@@ -233,6 +237,7 @@ export class WargaRepository {
    * Migrasi data warga lama untuk menambahkan field isDeleted: false
    */
   static async migrateIsDeleted(): Promise<{ total: number; updated: number }> {
+    assertNotDevReadOnly();
     if (!db) throw new Error("Firestore instance belum terinisialisasi");
 
     const snapshot = await getDocs(collection(db, COLLECTION_NAME));

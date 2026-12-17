@@ -19,6 +19,7 @@ import {
   JimpitanMonthTarget, 
   JimpitanTransaction 
 } from "@/types/jimpitan";
+import { assertNotDevReadOnly } from "@/lib/utils/devReadOnly";
 
 export class JimpitanRepository {
   /**
@@ -48,6 +49,7 @@ export class JimpitanRepository {
    * Mengupdate Setting Global
    */
   static async updateGlobalSetting(nominal: number): Promise<void> {
+    assertNotDevReadOnly();
     if (!db) throw new Error("Firestore instance belum terinisialisasi");
     
     const docRef = doc(db, "jimpitan_settings", "global_config");
@@ -95,6 +97,14 @@ export class JimpitanRepository {
     
     if (!autoLock) return null;
 
+    // Sesi dev lihat-saja tidak mengunci target bulan baru;
+    // laporan memakai nominal global untuk bulan tanpa snapshot.
+    try {
+      assertNotDevReadOnly();
+    } catch {
+      return null;
+    }
+
     // Hitung jumlah hari kamis manual jika ini pertama kali
     const [yearStr, monthStr] = yearMonth.split('-');
     const year = parseInt(yearStr);
@@ -134,6 +144,7 @@ export class JimpitanRepository {
    * Mengupdate lokasi tahlil untuk target bulan tertentu
    */
   static async updateMonthTargetLocation(yearMonth: string, lokasi_tahlil: Record<number, string>): Promise<void> {
+    assertNotDevReadOnly();
     if (!db) throw new Error("Firestore instance belum terinisialisasi");
     
     const docRef = doc(db, "jimpitan_targets", yearMonth);
@@ -147,6 +158,7 @@ export class JimpitanRepository {
    * Mengupdate nominal mingguan untuk target bulan tertentu
    */
   static async updateMonthTargetNominal(yearMonth: string, nominal: number): Promise<void> {
+    assertNotDevReadOnly();
     if (!db) throw new Error("Firestore instance belum terinisialisasi");
     
     const docRef = doc(db, "jimpitan_targets", yearMonth);
@@ -179,6 +191,7 @@ export class JimpitanRepository {
    * Mencatat kas masuk jimpitan
    */
   static async addTransaction(data: Omit<JimpitanTransaction, "id" | "createdAt">): Promise<string> {
+    assertNotDevReadOnly();
     if (!db) throw new Error("Firestore instance belum terinisialisasi");
 
     const insertedData = {
@@ -330,6 +343,7 @@ export class JimpitanRepository {
    * Menghapus transaksi berdasarkan ID
    */
   static async deleteTransaction(id: string): Promise<void> {
+    assertNotDevReadOnly();
     if (!db) throw new Error("Firestore instance");
     const docRef = doc(db, "jimpitan_transactions", id);
     await deleteDoc(docRef);

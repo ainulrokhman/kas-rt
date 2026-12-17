@@ -1,7 +1,7 @@
 import * as XLSX from 'xlsx';
 import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
-import { JimpitanReportRow, JimpitanMonthTarget } from '@/types/jimpitan';
+import { JimpitanReportRow, JimpitanAnnualReportRow, JimpitanMonthTarget } from '@/types/jimpitan';
 import { AnnualReportMonth } from '@/types/kas';
 
 // Extend jsPDF type to include lastAutoTable from jspdf-autotable
@@ -425,4 +425,171 @@ export const exportLaporanTahunanToPDF = (
   doc.text(pengurus.bendahara, colW * 2.5, finalY + 25, { align: 'center' });
 
   doc.save(`Laporan_Tahunan_${data.year}.pdf`);
+};
+
+/**
+ * EXPORT LAPORAN JIMPITAN TAHUNAN PER WARGA
+ */
+
+const NAMA_BULAN = [
+  'Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni',
+  'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'
+];
+
+// Keterangan dipisah dua kolom: status dan nominalnya.
+// Nominal keterangan: kekurangan bila kurang, kelebihan bila lunas lebih, 0 bila pas.
+const keteranganStatus = (row: JimpitanAnnualReportRow): string =>
+  row.keterangan === 'KURANG' ? 'Kurang' : 'Lunas';
+
+const keteranganNominal = (row: JimpitanAnnualReportRow): number =>
+  row.keterangan === 'KURANG' ? row.nominal_kekurangan : row.saldo_akhir_tahun;
+
+export const exportJimpitanTahunanToExcel = (
+  reports: JimpitanAnnualReportRow[],
+  year: number,
+  pengurus?: { ketua: string; sekretaris: string; bendahara: string }
+) => {
+  const data = reports.map((row, index) => {
+    const rowData: Record<string, string | number> = {
+      'No': index + 1,
+      'Nama Warga': row.nama_warga,
+    };
+    NAMA_BULAN.forEach((bulan, i) => {
+      rowData[bulan] = row.nominal_per_bulan[i] || 0;
+    });
+    rowData['Total'] = row.total_masuk_tahun_ini;
+    rowData['Keterangan'] = keteranganStatus(row);
+    rowData['Nominal Keterangan'] = keteranganNominal(row);
+    return rowData;
+  });
+
+  const totalRow: Record<string, string | number> = {
+    'No': '',
+    'Nama Warga': 'TOTAL',
+  };
+  NAMA_BULAN.forEach((bulan, i) => {
+    totalRow[bulan] = reports.reduce((sum, row) => sum + (row.nominal_per_bulan[i] || 0), 0);
+  });
+  totalRow['Total'] = reports.reduce((sum, row) => sum + row.total_masuk_tahun_ini, 0);
+  totalRow['Keterangan'] = '';
+  totalRow['Nominal Keterangan'] = '';
+  data.push(totalRow);
+
+  const worksheet = XLSX.utils.json_to_sheet(data);
+  const workbook = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(workbook, worksheet, "Laporan Tahunan");
+
+  worksheet['!cols'] = [
+    { wch: 5 },
+    { wch: 25 },
+    ...NAMA_BULAN.map(() => ({ wch: 13 })),
+    { wch: 15 },
+    { wch: 14 },
+    { wch: 18 },
+  ];
+
+  if (pengurus) {
+    const lastRowIdx = data.length + 3;
+    XLSX.utils.sheet_add_aoa(worksheet, [
+      ["KETUA RT", "", "SEKRETARIS", "", "BENDAHARA"],
+      ["", ""],
+      ["", ""],
+      [pengurus.ketua, "", pengurus.sekretaris, "", pengurus.bendahara]
+    ], { origin: `A${lastRowIdx}` });
+  }
+
+  XLSX.writeFile(workbook, `Laporan_Jimpitan_Tahunan_${year}.xlsx`);
+};
+
+export const exportJimpitanTahunanToPDF = (
+  reports: JimpitanAnnualReportRow[],
+  year: number,
+  pengurus?: { ketua: string; sekretaris: string; bendahara: string }
+) => {
+  const doc = new jsPDF('l', 'mm', 'a4'); // landscape
+
+  doc.setFontSize(18);
+  doc.text(`LAPORAN JIMPITAN WARGA`, 14, 15);
+  doc.setFontSize(12);
+  doc.text(`Periode: Januari - Desember ${year}`, 14, 22);
+
+  const bulanSingkat = NAMA_BULAN.map(b => b.slice(0, 3));
+  const tableHeaders = [['No', 'Nama Warga', ...bulanSingkat, 'Total', 'Keterangan', 'Nominal']];
+
+  const tableData = reports.map((row, index) => [
+    index + 1,
+    row.nama_warga,
+    ...row.nominal_per_bulan.map(val => val > 0 ? formatRupiah(val) : '-'),
+    formatRupiah(row.total_masuk_tahun_ini),
+    keteranganStatus(row),
+    keteranganNominal(row) > 0 ? formatRupiah(keteranganNominal(row)) : '-',
+  ]);
+
+  const totals = NAMA_BULAN.map((_, i) =>
+    formatRupiah(reports.reduce((sum, row) => sum + (row.nominal_per_bulan[i] || 0), 0))
+  );
+  const grandTotal = reports.reduce((sum, row) => sum + row.total_masuk_tahun_ini, 0);
+  tableData.push(['', 'TOTAL', ...totals, formatRupiah(grandTotal), '', '']);
+
+  autoTable(doc, {
+    head: tableHeaders,
+    body: tableData,
+    startY: 30,
+    theme: 'grid',
+    styles: { fontSize: 7, cellPadding: 1.5 },
+    headStyles: { fillColor: [63, 81, 181], textColor: [255, 255, 255] },
+    alternateRowStyles: { fillColor: [245, 245, 245] },
+    columnStyles: {
+      0: { cellWidth: 8 },
+      1: { cellWidth: 36 },
+      14: { cellWidth: 18 },
+      15: { cellWidth: 20 },
+      16: { cellWidth: 18 },
+    },
+    didParseCell: (data) => {
+      if (data.section !== 'body') return;
+      if (data.row.index === tableData.length - 1) {
+        data.cell.styles.fontStyle = 'bold';
+        if (data.column.index > 1) {
+          data.cell.styles.textColor = [16, 185, 129];
+        }
+        return;
+      }
+      const row = reports[data.row.index];
+      if (!row) return;
+      // Sel bulan yang setoran aslinya di bawah target bulan itu diberi warna merah muda.
+      if (data.column.index >= 2 && data.column.index <= 13) {
+        const monthIndex = data.column.index - 2;
+        if ((row.nominal_per_bulan[monthIndex] || 0) < (row.target_per_bulan[monthIndex] || 0)) {
+          data.cell.styles.fillColor = [254, 226, 226];
+          data.cell.styles.textColor = [185, 28, 28];
+        }
+      }
+      // Keterangan kurang merah, lunas hijau.
+      if (data.column.index === 15 || data.column.index === 16) {
+        data.cell.styles.fontStyle = 'bold';
+        data.cell.styles.textColor = row.keterangan === 'KURANG' ? [185, 28, 28] : [5, 150, 105];
+      }
+    }
+  });
+
+  if (pengurus) {
+    const finalY = (doc as jsPDFWithPlugin).lastAutoTable.finalY + 15;
+    doc.setFontSize(10);
+    doc.setFont("helvetica", "bold");
+
+    const pageWidth = doc.internal.pageSize.getWidth();
+    const colW = pageWidth / 3;
+
+    doc.text("KETUA RT", colW * 0.5, finalY, { align: 'center' });
+    doc.text("SEKRETARIS", colW * 1.5, finalY, { align: 'center' });
+    doc.text("BENDAHARA", colW * 2.5, finalY, { align: 'center' });
+
+    doc.setFont("helvetica", "normal");
+    doc.text(pengurus.ketua, colW * 0.5, finalY + 25, { align: 'center' });
+    doc.text(pengurus.sekretaris, colW * 1.5, finalY + 25, { align: 'center' });
+    doc.text(pengurus.bendahara, colW * 2.5, finalY + 25, { align: 'center' });
+  }
+
+  doc.save(`Laporan_Jimpitan_Tahunan_${year}.pdf`);
 };

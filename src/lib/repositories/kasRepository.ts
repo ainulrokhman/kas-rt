@@ -13,6 +13,7 @@ import {
 } from "firebase/firestore";
 import { db } from "@/lib/firebase/config";
 import { KasTransaction } from "@/types/kas";
+import { assertNotDevReadOnly } from "@/lib/utils/devReadOnly";
 
 export class KasRepository {
   private static collectionName = "kas_transactions";
@@ -21,6 +22,7 @@ export class KasRepository {
    * Menambah transaksi kas baru
    */
   static async addTransaction(data: Omit<KasTransaction, "id" | "createdAt">): Promise<string> {
+    assertNotDevReadOnly();
     if (!db) throw new Error("Firestore instance belum terinisialisasi");
 
     const insertedData = {
@@ -79,6 +81,7 @@ export class KasRepository {
    * Menghapus transaksi kas berdasarkan ID
    */
   static async deleteTransaction(id: string): Promise<void> {
+    assertNotDevReadOnly();
     if (!db) throw new Error("Firestore instance");
     const docRef = doc(db, this.collectionName, id);
     await deleteDoc(docRef);

@@ -17,6 +17,7 @@ const JABATAN_COLOR: Record<JabatanPetugas, string> = {
   Sekretaris: "bg-sky-500/20 text-sky-300 border-sky-500/30",
   Bendahara: "bg-emerald-500/20 text-emerald-300 border-emerald-500/30",
   "Penarik Jimpitan": "bg-amber-500/20 text-amber-300 border-amber-500/30",
+  Dev: "bg-slate-500/20 text-slate-300 border-slate-500/30",
 };
 
 interface PetugasTableProps {

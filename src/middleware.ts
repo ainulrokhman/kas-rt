@@ -1,21 +1,39 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import {
+  DEV_SESSION_COOKIE,
+  verifyDevSessionValue,
+} from "@/lib/server/devSession";
 
 const SESSION_COOKIE = "kas-rt-session";
 
 // Route yang memerlukan autentikasi
-const PROTECTED_PATHS = ["/dashboard", "/warga", "/jimpitan", "/petugas"];
+const PROTECTED_PATHS = [
+  "/dashboard",
+  "/warga",
+  "/jimpitan",
+  "/petugas",
+  "/kas",
+  "/tabungan",
+  "/laporan",
+  "/faq",
+];
 
 // Route yang tidak boleh diakses saat sudah login
-const AUTH_PATHS = ["/login"];
+const AUTH_PATHS = ["/login", "/dev"];
 
 // Route yang selalu bisa diakses (development tools & public)
 const PUBLIC_PATHS = ["/seeder", "/laporan-rinci"];
 
-export function middleware(request: NextRequest) {
+export async function middleware(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const sessionCookie = request.cookies.get(SESSION_COOKIE);
-  const isAuthenticated = !!sessionCookie?.value;
+  const devSessionCookie = request.cookies.get(DEV_SESSION_COOKIE);
+  const isDevAuthenticated = await verifyDevSessionValue(
+    devSessionCookie?.value,
+    process.env.DEV_ACCESS_CODE
+  );
+  const isAuthenticated = !!sessionCookie?.value || isDevAuthenticated;
 
   // Public path: selalu boleh diakses (misal: /seeder untuk development)
   const isPublicPath = PUBLIC_PATHS.some((path) => pathname.startsWith(path));

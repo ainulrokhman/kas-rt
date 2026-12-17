@@ -36,3 +36,18 @@ export interface JimpitanReportRow {
   status_mingguan: JimpitanWeeklyStatus[];
   saldo_akhir: number; // Saldo yang tersisa setelah menutupi minggu yang ada
 }
+
+export interface JimpitanAnnualReportRow {
+  warga_id: string;
+  nama_warga: string;
+  // Nominal setoran asli per bulan dalam tahun terpilih, indeks 0 = Januari.
+  nominal_per_bulan: number[];
+  // Target per bulan dalam tahun terpilih, indeks 0 = Januari.
+  target_per_bulan: number[];
+  total_masuk_tahun_ini: number;
+  target_tahun_ini: number;
+  saldo_awal_tahun: number; // Setoran sebelum tahun ini dikurangi target sebelum tahun ini
+  saldo_akhir_tahun: number; // Saldo awal + setoran tahun ini - target tahun ini
+  keterangan: 'LUNAS' | 'KURANG';
+  nominal_kekurangan: number; // 0 bila lunas
+}

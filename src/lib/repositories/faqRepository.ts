@@ -12,6 +12,7 @@ import {
 } from "firebase/firestore";
 import { db } from "@/lib/firebase/config";
 import { Faq, FaqInput, FaqCategory } from "@/types/faq";
+import { assertNotDevReadOnly } from "@/lib/utils/devReadOnly";
 
 const COLLECTION_NAME = "faqs";
 
@@ -67,6 +68,7 @@ export class FaqRepository {
    * Menambah FAQ baru.
    */
   static async create(data: FaqInput): Promise<string> {
+    assertNotDevReadOnly();
     if (!db) throw new Error("Firestore instance belum terinisialisasi");
 
     const docRef = await addDoc(collection(db, COLLECTION_NAME), {
@@ -83,6 +85,7 @@ export class FaqRepository {
    * Update FAQ.
    */
   static async update(id: string, data: Partial<FaqInput>): Promise<void> {
+    assertNotDevReadOnly();
     if (!db) throw new Error("Firestore instance belum terinisialisasi");
 
     const docRef = doc(db, COLLECTION_NAME, id);
@@ -96,6 +99,7 @@ export class FaqRepository {
    * Hapus FAQ.
    */
   static async delete(id: string): Promise<void> {
+    assertNotDevReadOnly();
     if (!db) throw new Error("Firestore instance belum terinisialisasi");
     await deleteDoc(doc(db, COLLECTION_NAME, id));
   }

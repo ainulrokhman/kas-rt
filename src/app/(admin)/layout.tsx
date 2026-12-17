@@ -15,6 +15,7 @@ export default function AdminLayout({
   children: React.ReactNode;
 }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
+  const [isDev, setIsDev] = useState(false);
   const router = useRouter();
 
   // Auth guard: redirect ke /login jika session tidak ada
@@ -22,6 +23,7 @@ export default function AdminLayout({
     if (!AuthService.isAuthenticated()) {
       router.replace("/login");
     }
+    setIsDev(AuthService.isDevSession());
   }, [router]);
 
   // Mencegah dan menghapus stale Service Worker (sw.js) dari cache localhost lama 
@@ -58,6 +60,11 @@ export default function AdminLayout({
             
             <div className="container mx-auto p-4 sm:p-6 lg:p-8 relative z-10 max-w-7xl">
               <SyncIndicator />
+              {isDev && (
+                <div className="mb-4 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm font-medium text-amber-300">
+                  Sesi Dev — lihat saja, data tidak bisa diubah.
+                </div>
+              )}
               {children}
             </div>
           </main>

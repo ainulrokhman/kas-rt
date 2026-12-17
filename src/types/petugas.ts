@@ -2,7 +2,8 @@ export type JabatanPetugas =
   | "Ketua RT"
   | "Sekretaris"
   | "Bendahara"
-  | "Penarik Jimpitan";
+  | "Penarik Jimpitan"
+  | "Dev";
 
 export const JABATAN_OPTIONS: JabatanPetugas[] = [
   "Ketua RT",
@@ -58,4 +59,6 @@ export interface AuthSession {
   jabatan: JabatanPetugas;
   nomor_hp: string;
   loginAt: number; // epoch timestamp
+  // Sesi dev lihat-saja: semua aksi ubah data dimatikan di tampilan.
+  is_dev?: boolean;
 }

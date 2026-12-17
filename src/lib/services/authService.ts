@@ -2,7 +2,7 @@ import { WargaRepository } from "@/lib/repositories/wargaRepository";
 import { PetugasRepository } from "@/lib/repositories/petugasRepository";
 import { AuthSession, LoginCredentials } from "@/types/petugas";
 
-const SESSION_KEY = "kas_rt_session";
+import { SESSION_KEY } from "@/lib/utils/sessionKey";
 const SESSION_COOKIE = "kas-rt-session";
 
 export class AuthService {
@@ -69,12 +69,42 @@ export class AuthService {
   }
 
   /**
+   * Memulai sesi dev lihat-saja sesudah kode dev diterima server.
+   * Cookie sesi dev yang bertanda tangan dipasang server; di sini hanya
+   * sesi tampilan dan cookie penanda login untuk middleware.
+   */
+  static startDevSession(): AuthSession {
+    const session: AuthSession = {
+      petugas_id: "dev",
+      warga_id: "dev",
+      nama_lengkap: "Dev",
+      jabatan: "Dev",
+      nomor_hp: "",
+      loginAt: Date.now(),
+      is_dev: true,
+    };
+    localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+    document.cookie = `${SESSION_COOKIE}=1; path=/; max-age=${8 * 60 * 60}; SameSite=Strict`;
+    return session;
+  }
+
+  /** Sesi dev lihat-saja sedang aktif. */
+  static isDevSession(): boolean {
+    return AuthService.getSession()?.is_dev === true;
+  }
+
+  /**
    * Menghapus session dan cookie saat logout.
    */
   static logout(): void {
+    const wasDev = AuthService.isDevSession();
     localStorage.removeItem(SESSION_KEY);
     // Hapus cookie dengan set max-age ke 0
     document.cookie = `${SESSION_COOKIE}=; path=/; max-age=0; SameSite=Strict`;
+    if (wasDev) {
+      // Cookie sesi dev httpOnly hanya bisa dihapus server.
+      fetch("/api/dev-auth", { method: "DELETE" }).catch(() => {});
+    }
   }
 
   /**

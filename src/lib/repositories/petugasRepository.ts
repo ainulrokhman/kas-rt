@@ -12,6 +12,7 @@ import {
 } from "firebase/firestore";
 import { db } from "@/lib/firebase/config";
 import { Petugas, PetugasInput } from "@/types/petugas";
+import { assertNotDevReadOnly } from "@/lib/utils/devReadOnly";
 
 const COLLECTION_NAME = "petugas";
 
@@ -76,6 +77,7 @@ export class PetugasRepository {
    * PIN yang diterima sudah dalam bentuk SHA-256 hash (di-hash di service layer).
    */
   static async create(data: Omit<PetugasInput, "pin"> & { pin: string }): Promise<string> {
+    assertNotDevReadOnly();
     if (!db) throw new Error("Firestore instance belum terinisialisasi");
 
     const docRef = await addDoc(collection(db, COLLECTION_NAME), {
@@ -93,6 +95,7 @@ export class PetugasRepository {
    * Memperbarui jabatan petugas.
    */
   static async updateJabatan(id: string, jabatan: string): Promise<void> {
+    assertNotDevReadOnly();
     if (!db) throw new Error("Firestore instance belum terinisialisasi");
 
     const docRef = doc(db, COLLECTION_NAME, id);
@@ -107,6 +110,7 @@ export class PetugasRepository {
    * PIN yang diterima sudah dalam bentuk SHA-256 hash (di-hash di service layer).
    */
   static async resetPin(id: string, hashedPin: string): Promise<void> {
+    assertNotDevReadOnly();
     if (!db) throw new Error("Firestore instance belum terinisialisasi");
 
     const docRef = doc(db, COLLECTION_NAME, id);
@@ -120,6 +124,7 @@ export class PetugasRepository {
    * Mengaktifkan atau menonaktifkan petugas.
    */
   static async setActive(id: string, isActive: boolean): Promise<void> {
+    assertNotDevReadOnly();
     if (!db) throw new Error("Firestore instance belum terinisialisasi");
 
     const docRef = doc(db, COLLECTION_NAME, id);

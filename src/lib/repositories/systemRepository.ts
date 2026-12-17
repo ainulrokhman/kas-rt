@@ -6,6 +6,7 @@ import {
 } from "firebase/firestore";
 import { db } from "@/lib/firebase/config";
 import { SystemGlobalSetting } from "@/types/system";
+import { assertNotDevReadOnly } from "@/lib/utils/devReadOnly";
 
 const COLLECTION_NAME = "system_settings";
 const CONFIG_ID = "config";
@@ -41,6 +42,7 @@ export class SystemRepository {
    * Mengupdate PIN Publik
    */
   static async updatePublicPin(hashedPin: string): Promise<void> {
+    assertNotDevReadOnly();
     if (!db) throw new Error("Firestore instance belum terinisialisasi");
     
     const docRef = doc(db, COLLECTION_NAME, CONFIG_ID);
