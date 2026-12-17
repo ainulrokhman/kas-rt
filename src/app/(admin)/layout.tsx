@@ -26,18 +26,10 @@ export default function AdminLayout({
     setIsDev(AuthService.isDevSession());
   }, [router]);
 
-  // Mencegah dan menghapus stale Service Worker (sw.js) dari cache localhost lama 
-  // yang memblokir request Firebase akibat Content Security Policy lawas.
-  React.useEffect(() => {
-    if ("serviceWorker" in navigator) {
-      navigator.serviceWorker.getRegistrations().then(function(registrations) {
-        for (const registration of registrations) {
-          registration.unregister();
-          console.log("Stale Service Worker unregistered to prevent CSP block.");
-        }
-      });
-    }
-  }, []);
+  // Service worker PWA dibiarkan aktif (mode offline untuk jimpitan keliling).
+  // Dulu di sini semua service worker dicabut untuk membersihkan sw.js basi
+  // dari localhost, tapi itu bertabrakan dengan PWA yang memasangnya lagi
+  // dan memicu error "Only the active worker can claim clients".
 
   return (
     <AuthProvider>

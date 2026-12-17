@@ -4,10 +4,34 @@ import { usePWAInstall } from "@/hooks/usePWAInstall";
 import { Download, X } from "lucide-react";
 import { useState, useEffect } from "react";
 
+const DISMISS_KEY = "kas-rt-install-dismissed-at";
+const DISMISS_DAYS = 30;
+
 export default function InstallPWA() {
   const { isInstallable, handleInstall } = usePWAInstall();
   const [isVisible, setIsVisible] = useState(false);
   const [isDismissed, setIsDismissed] = useState(false);
+
+  // Sekali ditutup, jangan tampil lagi selama 30 hari di perangkat ini.
+  useEffect(() => {
+    try {
+      const dismissedAt = Number(localStorage.getItem(DISMISS_KEY) || 0);
+      if (dismissedAt && Date.now() - dismissedAt < DISMISS_DAYS * 24 * 60 * 60 * 1000) {
+        setIsDismissed(true);
+      }
+    } catch {
+      // localStorage tidak tersedia, banner berperilaku seperti sebelumnya
+    }
+  }, []);
+
+  const handleDismiss = () => {
+    setIsDismissed(true);
+    try {
+      localStorage.setItem(DISMISS_KEY, String(Date.now()));
+    } catch {
+      // abaikan, penutupan sesi ini tetap berlaku
+    }
+  };
 
   useEffect(() => {
     if (isInstallable && !isDismissed) {
@@ -41,7 +65,7 @@ export default function InstallPWA() {
             Install
           </button>
           <button
-            onClick={() => setIsDismissed(true)}
+            onClick={handleDismiss}
             className="p-2 text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200 transition-colors"
           >
             <X size={18} />
