@@ -1,6 +1,6 @@
 "use client";
 
-import React from "react";
+import React, { useEffect, useState } from "react";
 import { Menu, UserCircle } from "lucide-react";
 import { useAuth } from "@/lib/context/AuthContext";
 import { usePathname } from "next/navigation";
@@ -51,6 +51,16 @@ export function AdminHeader({ setIsOpen }: HeaderProps) {
   const pageTitle = getPageTitle(pathname);
   const firstName = user?.nama_lengkap?.split(" ")[0] ?? "Petugas";
 
+  // Tanggal dan sapaan dihitung sesudah mount di browser saja.
+  // Server (UTC) dan browser (WIB) bisa beda tanggal/jam; kalau dihitung
+  // saat render, teks server dan browser tidak sama dan React hydration error.
+  const [tanggal, setTanggal] = useState("");
+  const [sapaan, setSapaan] = useState("");
+  useEffect(() => {
+    setTanggal(formatTanggal());
+    setSapaan(getGreeting());
+  }, []);
+
   return (
     <header className="sticky top-0 z-30 h-16 sm:h-20 bg-slate-900/80 backdrop-blur-xl border-b border-slate-800/80 shadow-sm flex items-center justify-between px-4 sm:px-6 lg:px-8">
       {/* Left section: Hamburger + Page Title */}
@@ -69,7 +79,7 @@ export function AdminHeader({ setIsOpen }: HeaderProps) {
             {pageTitle}
           </h2>
           <p className="hidden sm:block text-xs text-slate-500 mt-0.5">
-            {formatTanggal()}
+            {tanggal}
           </p>
         </div>
       </div>
@@ -78,7 +88,7 @@ export function AdminHeader({ setIsOpen }: HeaderProps) {
       <div className="flex items-center gap-2 sm:gap-4">
         {/* Greeting text — hidden on very small screens */}
         <div className="hidden md:flex flex-col items-end leading-none">
-          <span className="text-xs text-slate-400">{getGreeting()},</span>
+          <span className="text-xs text-slate-400">{sapaan ? `${sapaan},` : ""}</span>
           <span className="text-sm font-semibold text-slate-200 mt-0.5">
             {firstName}
           </span>

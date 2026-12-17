@@ -90,6 +90,12 @@ export default function DashboardPage() {
   const [, setError] = useState<string | null>(null);
   const [stats, setStats] = useState<DashboardStats | null>(null);
   const [recentTrx, setRecentTrx] = useState<RecentTrx[]>([]);
+  // Sapaan dihitung sesudah mount; server UTC dan browser WIB bisa beda jam,
+  // menghitungnya saat render membuat hydration error.
+  const [sapaan, setSapaan] = useState("");
+  useEffect(() => {
+    setSapaan(getGreeting());
+  }, []);
 
   const fetchDashboard = useCallback(async () => {
     setIsLoading(true);
@@ -183,7 +189,7 @@ export default function DashboardPage() {
          
          <div className="flex items-center justify-between relative z-10">
             <div className="space-y-1">
-               <p className="text-slate-400 text-xs font-medium uppercase tracking-widest">{getGreeting()}</p>
+               <p className="text-slate-400 text-xs font-medium uppercase tracking-widest">{sapaan}</p>
                <h1 className="text-2xl font-extrabold text-white tracking-tight">{firstName} 👋</h1>
             </div>
             <button 

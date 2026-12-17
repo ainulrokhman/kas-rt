@@ -23,32 +23,48 @@ export default function KasPage() {
   const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
   const [loadingMore, setLoadingMore] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isSyncModalOpen, setIsSyncModalOpen] = useState(false);
   const cursorRef = useRef<QueryDocumentSnapshot<DocumentData> | null>(null);
 
   // Muat halaman pertama + ringkasan seluruh masa (agregat server).
+  // Keduanya dipisah: kegagalan agregat saldo tidak boleh mengosongkan
+  // daftar transaksi, dan sebaliknya. Kegagalan ditampilkan, bukan diam.
   const loadFirstPage = useCallback(async () => {
     setLoading(true);
-    try {
-      const [page, aggregate] = await Promise.all([
-        KasRepository.getTransactionsPage(PAGE_SIZE),
-        KasRepository.getSummaryAggregate(),
-      ]);
-      setTransactions(page.transactions);
-      cursorRef.current = page.lastDoc;
-      setHasMore(page.hasMore);
-      setSummary({
-        totalMasuk: aggregate.totalMasuk,
-        totalKeluar: aggregate.totalKeluar,
-        saldo: aggregate.saldo,
-      });
-      setTotalRecords(aggregate.totalRecords);
-    } catch (err) {
-      console.error("Gagal load transaksi kas:", err);
-    } finally {
-      setLoading(false);
+    setLoadError(null);
+    const [pageResult, aggregateResult] = await Promise.allSettled([
+      KasRepository.getTransactionsPage(PAGE_SIZE),
+      KasRepository.getSummaryAggregate(),
+    ]);
+
+    const errors: string[] = [];
+    if (pageResult.status === "fulfilled") {
+      setTransactions(pageResult.value.transactions);
+      cursorRef.current = pageResult.value.lastDoc;
+      setHasMore(pageResult.value.hasMore);
+    } else {
+      console.error("Gagal load transaksi kas:", pageResult.reason);
+      errors.push("Daftar transaksi gagal dimuat. Periksa koneksi lalu coba lagi.");
     }
+
+    if (aggregateResult.status === "fulfilled") {
+      setSummary({
+        totalMasuk: aggregateResult.value.totalMasuk,
+        totalKeluar: aggregateResult.value.totalKeluar,
+        saldo: aggregateResult.value.saldo,
+      });
+      setTotalRecords(aggregateResult.value.totalRecords);
+    } else {
+      console.error("Gagal load ringkasan kas:", aggregateResult.reason);
+      errors.push(
+        "Saldo dan total kas gagal dimuat. " +
+          "Biasanya karena indeks Firestore belum ada atau belum selesai dibangun."
+      );
+    }
+    if (errors.length > 0) setLoadError(errors.join(" "));
+    setLoading(false);
   }, []);
 
   useEffect(() => {
@@ -76,6 +92,7 @@ export default function KasPage() {
       setHasMore(page.hasMore);
     } catch (err) {
       console.error("Gagal load halaman berikutnya:", err);
+      setLoadError("Halaman transaksi berikutnya gagal dimuat. Coba lagi.");
     } finally {
       setLoadingMore(false);
     }
@@ -137,6 +154,18 @@ export default function KasPage() {
             </button>
           </div>
         </div>
+
+        {loadError && (
+          <div className="bg-rose-500/10 border border-rose-500/30 rounded-[1.5rem] p-4 flex flex-col sm:flex-row sm:items-center gap-3">
+            <p className="text-sm text-rose-200 flex-1">{loadError}</p>
+            <button
+              onClick={loadFirstPage}
+              className="flex-shrink-0 bg-rose-500/20 hover:bg-rose-500/30 text-rose-100 border border-rose-500/30 rounded-xl px-4 py-2 text-xs font-black uppercase tracking-widest transition-all active:scale-95"
+            >
+              Coba Lagi
+            </button>
+          </div>
+        )}
 
         {/* Summary Cards */}
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
