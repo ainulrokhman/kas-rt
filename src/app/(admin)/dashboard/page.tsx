@@ -21,7 +21,6 @@ import { PetugasRepository } from "@/lib/repositories/petugasRepository";
 import { JimpitanService } from "@/lib/services/jimpitanService";
 import { JimpitanRepository } from "@/lib/repositories/jimpitanRepository";
 import { KasRepository } from "@/lib/repositories/kasRepository";
-import { KasService } from "@/lib/services/kasService";
 import { Warga } from "@/types/warga";
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -97,11 +96,11 @@ export default function DashboardPage() {
     setError(null);
     try {
       const yearMonth = getCurrentYearMonth();
-      const [wargaList, petugasList, jimpitanReport, kasList] = await Promise.all([
+      const [wargaList, petugasList, jimpitanReport, kasAggregate] = await Promise.all([
         WargaRepository.getAll(),
         PetugasRepository.getAll(),
         JimpitanService.getLaporanBulanan(yearMonth),
-        KasRepository.getAllTransactions(),
+        KasRepository.getSummaryAggregate(),
       ]);
 
       const now = Date.now();
@@ -131,13 +130,11 @@ export default function DashboardPage() {
         0
       );
 
-      const kasSummary = KasService.calculateSummary(kasList);
-      
       setStats({
         totalWarga: wargaList.length,
         petugasAktif,
         jimpitanBulanIni: totalJimpitan,
-        saldoKas: kasSummary.saldo,
+        saldoKas: kasAggregate.saldo,
         wargaLunas: 0, 
         totalWargaReport: reports.length,
         progressPersen: 0, 

@@ -1,38 +1,61 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { LogService, AuditLogEntry } from "@/lib/services/logService";
+import { useEffect, useState, useRef, useCallback } from "react";
+import { LogService, AuditLogEntry, AuditLogCursor } from "@/lib/services/logService";
 import { PetugasService } from "@/lib/services/petugasService";
 import { PetugasWithWarga } from "@/types/petugas";
-import { formatRupiah } from "@/lib/utils/exportUtils";
+import { formatRupiah } from "@/lib/utils/format";
 import { ClipboardList, Filter, History, User } from "lucide-react";
+
+const PAGE_SIZE = 30;
 
 export default function AuditLogPage() {
   const [logs, setLogs] = useState<AuditLogEntry[]>([]);
   const [petugasMap, setPetugasMap] = useState<Record<string, PetugasWithWarga>>({});
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
   const [filterType, setFilterType] = useState<'ALL' | 'KAS' | 'JIMPITAN'>('ALL');
+  const cursorRef = useRef<AuditLogCursor | undefined>(undefined);
+
+  const loadFirstPage = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [page, petugasList] = await Promise.all([
+        LogService.getLogsPage(PAGE_SIZE),
+        PetugasService.getAll()
+      ]);
+      setLogs(page.logs);
+      cursorRef.current = page.cursor;
+      setHasMore(page.hasMore);
+      const map: Record<string, PetugasWithWarga> = {};
+      petugasList.forEach(p => { map[p.id] = p; });
+      setPetugasMap(map);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    const loadData = async () => {
-      setLoading(true);
-      try {
-        const [logData, petugasList] = await Promise.all([
-          LogService.getRecentLogs(100),
-          PetugasService.getAll()
-        ]);
-        setLogs(logData);
-        const map: Record<string, PetugasWithWarga> = {};
-        petugasList.forEach(p => { map[p.id] = p; });
-        setPetugasMap(map);
-      } catch (err) {
-        console.error(err);
-      } finally {
-        setLoading(false);
-      }
-    };
-    loadData();
-  }, []);
+    loadFirstPage();
+  }, [loadFirstPage]);
+
+  const handleLoadMore = async () => {
+    if (loadingMore || !hasMore) return;
+    setLoadingMore(true);
+    try {
+      const page = await LogService.getLogsPage(PAGE_SIZE, cursorRef.current);
+      setLogs(prev => [...prev, ...page.logs]);
+      cursorRef.current = page.cursor;
+      setHasMore(page.hasMore);
+    } catch (err) {
+      console.error(err);
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   const filteredLogs = logs.filter(log => filterType === 'ALL' || log.type === filterType);
 
@@ -61,7 +84,7 @@ export default function AuditLogPage() {
           </select>
         </div>
         <div className="text-xs text-slate-500 font-medium px-2">
-          Menampilkan {filteredLogs.length} aktivitas terbaru
+          Menampilkan {filteredLogs.length} aktivitas
         </div>
       </div>
 
@@ -118,6 +141,16 @@ export default function AuditLogPage() {
                <ClipboardList className="w-12 h-12 text-slate-700 mx-auto mb-4 opacity-20" />
                <p className="text-slate-500 font-medium">Tidak ada data log aktivitas yang ditemukan.</p>
             </div>
+          )}
+
+          {hasMore && (
+            <button
+              onClick={handleLoadMore}
+              disabled={loadingMore}
+              className="w-full bg-slate-900/50 hover:bg-slate-800 text-indigo-400 border border-slate-700/50 rounded-2xl px-5 py-3 text-xs font-black uppercase tracking-widest transition-all active:scale-95 disabled:opacity-50"
+            >
+              {loadingMore ? "Memuat..." : "Muat Berikutnya"}
+            </button>
           )}
         </div>
       )}

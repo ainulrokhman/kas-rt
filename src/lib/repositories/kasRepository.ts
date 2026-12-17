@@ -1,15 +1,21 @@
-import { 
-  collection, 
-  getDocs, 
-  addDoc, 
-  doc, 
-  query, 
+import {
+  collection,
+  getDocs,
+  addDoc,
+  doc,
+  query,
   where,
   deleteDoc,
   serverTimestamp,
   onSnapshot,
   orderBy,
-  limit
+  limit,
+  startAfter,
+  getAggregateFromServer,
+  sum,
+  count,
+  type QueryDocumentSnapshot,
+  type DocumentData
 } from "firebase/firestore";
 import { db } from "@/lib/firebase/config";
 import { KasTransaction } from "@/types/kas";
@@ -75,6 +81,77 @@ export class KasRepository {
     }, (error) => {
       console.error("Error observing kas transactions:", error);
     });
+  }
+
+  /**
+   * Satu halaman transaksi kas, tanggal terbaru dulu, dengan kursor.
+   * Mengembalikan dokumen terakhir sebagai kursor halaman berikutnya.
+   */
+  static async getTransactionsPage(
+    pageSize: number,
+    cursor?: QueryDocumentSnapshot<DocumentData> | null
+  ): Promise<{
+    transactions: KasTransaction[];
+    lastDoc: QueryDocumentSnapshot<DocumentData> | null;
+    hasMore: boolean;
+  }> {
+    if (!db) throw new Error("Firestore instance belum terinisialisasi");
+
+    const constraints = [
+      orderBy("tanggal_timestamp", "desc"),
+      ...(cursor ? [startAfter(cursor)] : []),
+      limit(pageSize + 1),
+    ];
+    const snapshot = await getDocs(
+      query(collection(db, this.collectionName), ...constraints)
+    );
+
+    const hasMore = snapshot.docs.length > pageSize;
+    const pageDocs = hasMore ? snapshot.docs.slice(0, pageSize) : snapshot.docs;
+    const transactions = pageDocs.map(docSnap => ({
+      id: docSnap.id,
+      ...docSnap.data(),
+      createdAt: docSnap.data().createdAt?.toMillis() || 0
+    })) as KasTransaction[];
+
+    return {
+      transactions,
+      lastDoc: pageDocs.length > 0 ? pageDocs[pageDocs.length - 1] : null,
+      hasMore,
+    };
+  }
+
+  /**
+   * Ringkasan seluruh masa lewat agregat server: total masuk, total keluar,
+   * jumlah transaksi. Tidak membaca semua dokumen.
+   */
+  static async getSummaryAggregate(): Promise<{
+    totalMasuk: number;
+    totalKeluar: number;
+    saldo: number;
+    totalRecords: number;
+  }> {
+    if (!db) throw new Error("Firestore instance belum terinisialisasi");
+
+    const col = collection(db, this.collectionName);
+    const [masukSnap, keluarSnap, countSnap] = await Promise.all([
+      getAggregateFromServer(query(col, where("jenis", "==", "MASUK")), {
+        total: sum("nominal"),
+      }),
+      getAggregateFromServer(query(col, where("jenis", "==", "KELUAR")), {
+        total: sum("nominal"),
+      }),
+      getAggregateFromServer(query(col), { total: count() }),
+    ]);
+
+    const totalMasuk = masukSnap.data().total || 0;
+    const totalKeluar = keluarSnap.data().total || 0;
+    return {
+      totalMasuk,
+      totalKeluar,
+      saldo: totalMasuk - totalKeluar,
+      totalRecords: countSnap.data().total || 0,
+    };
   }
 
   /**

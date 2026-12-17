@@ -9,10 +9,6 @@ import {
   FileText,
   Wallet,
 } from "lucide-react";
-import {
-  exportJimpitanTahunanToExcel,
-  exportJimpitanTahunanToPDF,
-} from "@/lib/utils/exportUtils";
 
 interface Props {
   reports: JimpitanAnnualReportRow[];
@@ -188,14 +184,20 @@ export default function LaporanTahunanTable({
 
         <div className="grid grid-cols-2 gap-2">
           <button
-            onClick={() => exportJimpitanTahunanToExcel(reports, year, pengurus)}
+            onClick={async () => {
+              const { exportJimpitanTahunanToExcel } = await import("@/lib/utils/exportUtils");
+              exportJimpitanTahunanToExcel(reports, year, pengurus);
+            }}
             className="flex items-center justify-center gap-2 bg-emerald-600/10 hover:bg-emerald-600/20 border border-emerald-500/20 text-emerald-400 py-2.5 rounded-xl text-xs font-bold transition-all active:scale-95"
           >
             <FileSpreadsheet className="w-4 h-4" />
             Export Excel
           </button>
           <button
-            onClick={() => exportJimpitanTahunanToPDF(reports, year, pengurus)}
+            onClick={async () => {
+              const { exportJimpitanTahunanToPDF } = await import("@/lib/utils/exportUtils");
+              exportJimpitanTahunanToPDF(reports, year, pengurus);
+            }}
             className="flex items-center justify-center gap-2 bg-rose-600/10 hover:bg-rose-600/20 border border-rose-500/20 text-rose-400 py-2.5 rounded-xl text-xs font-bold transition-all active:scale-95"
           >
             <FileText className="w-4 h-4" />

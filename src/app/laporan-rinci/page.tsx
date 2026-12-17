@@ -22,13 +22,7 @@ import { KasService } from "@/lib/services/kasService";
 import { KasTransaction, KasSummary } from "@/types/kas";
 import { PetugasService } from "@/lib/services/petugasService";
 import { PetugasWithWarga } from "@/types/petugas";
-import {
-  exportKasToExcel,
-  exportKasToPDF,
-  exportLaporanTahunanToExcel,
-  exportLaporanTahunanToPDF,
-  formatRupiah
-} from "@/lib/utils/exportUtils";
+import { formatRupiah } from "@/lib/utils/format";
 
 interface TransactionWithRunningBalance extends KasTransaction {
   runningBalance: number;
@@ -208,7 +202,8 @@ export default function LaporanRinciPage() {
     };
   };
 
-  const handleMonthlyExport = (type: 'excel' | 'pdf') => {
+  const handleMonthlyExport = async (type: 'excel' | 'pdf') => {
+    const { exportKasToExcel, exportKasToPDF } = await import("@/lib/utils/exportUtils");
     const data = monthlyKasTransactions.map(tx => ({
       ...tx,
       petugas_nama: petugasMap[tx.petugas_id]?.nama_lengkap,
@@ -219,7 +214,8 @@ export default function LaporanRinciPage() {
     else exportKasToPDF(data, title, monthlyKasSummary);
   };
 
-  const handleAnnualExport = (type: 'excel' | 'pdf') => {
+  const handleAnnualExport = async (type: 'excel' | 'pdf') => {
+    const { exportLaporanTahunanToExcel, exportLaporanTahunanToPDF } = await import("@/lib/utils/exportUtils");
     if (type === 'excel') exportLaporanTahunanToExcel({ ...annualData, year: yearFilter }, getPengurusNames());
     else exportLaporanTahunanToPDF({ year: yearFilter, ...annualData }, getPengurusNames());
   };

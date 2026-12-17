@@ -67,10 +67,8 @@ export default async function Home() {
       }
     });
 
-    // Total Seluruhnya (All time)
-    // Untuk performa, kita ambil semua transaksi yang ada
-    const allTransactions = await JimpitanRepository.getTransactionsUpToMonth(yearMonth);
-    stats.totalSeluruhnya = allTransactions.reduce((sum, t) => sum + t.nominal, 0);
+    // Total Seluruhnya (All time), agregat server tanpa membaca semua transaksi
+    stats.totalSeluruhnya = await JimpitanRepository.getTotalUpToMonth(yearMonth);
 
   } catch (err) {
     console.error("Gagal mengambil stats publik:", err);

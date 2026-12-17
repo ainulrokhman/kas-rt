@@ -9,7 +9,6 @@ import {
   FileText,
   Wallet,
 } from "lucide-react";
-import { exportToExcel, exportToPDF } from "@/lib/utils/exportUtils";
 
 interface Props {
   reports: JimpitanReportRow[];
@@ -270,14 +269,16 @@ export default function LaporanBulananTable({
     });
   };
 
-  const handleExportExcel = () => {
+  const handleExportExcel = async () => {
+    const { exportToExcel } = await import("@/lib/utils/exportUtils");
     const labels = thursdaysDates && thursdaysDates.length > 0 
       ? thursdaysDates 
       : weeksHeader.map(w => `Minggu ${w}`);
     exportToExcel(reports, labels, getMonthLabel());
   };
 
-  const handleExportPDF = () => {
+  const handleExportPDF = async () => {
+    const { exportToPDF } = await import("@/lib/utils/exportUtils");
     const labels = thursdaysDates && thursdaysDates.length > 0 
       ? thursdaysDates 
       : weeksHeader.map(w => `Minggu ${w}`);

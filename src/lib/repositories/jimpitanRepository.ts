@@ -11,7 +11,9 @@ import {
   serverTimestamp,
   waitForPendingWrites,
   onSnapshot,
-  limit
+  limit,
+  getAggregateFromServer,
+  sum
 } from "firebase/firestore";
 import { db } from "@/lib/firebase/config";
 import { 
@@ -208,6 +210,20 @@ export class JimpitanRepository {
    * Kita butuh riwayat semua bulan SEBELUM dan PADA yearMonth 
    * untuk keperluan kalkulasi saldo berkelanjutan.
    */
+  /**
+   * Total nominal jimpitan sampai bulan tertentu, lewat agregat server.
+   * Hasil sama dengan menjumlah semua transaksi, tanpa membaca semuanya.
+   */
+  static async getTotalUpToMonth(yearMonth: string): Promise<number> {
+    if (!db) throw new Error("Firestore instance belum terinisialisasi");
+    const q = query(
+      collection(db, "jimpitan_transactions"),
+      where("bulan_tahun", "<=", yearMonth)
+    );
+    const snapshot = await getAggregateFromServer(q, { total: sum("nominal") });
+    return snapshot.data().total || 0;
+  }
+
   static async getTransactionsUpToMonth(yearMonth: string): Promise<JimpitanTransaction[]> {
     if (!db) throw new Error("Firestore instance belum terinisialisasi");
 

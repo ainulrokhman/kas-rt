@@ -11,8 +11,8 @@ interface jsPDFWithPlugin extends jsPDF {
   };
 }
 
-export const formatRupiah = (angka: number) =>
-  new Intl.NumberFormat("id-ID", { minimumFractionDigits: 0 }).format(angka);
+export { formatRupiah } from "@/lib/utils/format";
+import { formatRupiah } from "@/lib/utils/format";
 
 export const exportToExcel = (
   reports: JimpitanReportRow[],

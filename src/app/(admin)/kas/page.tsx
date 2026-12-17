@@ -1,29 +1,58 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
+import type { QueryDocumentSnapshot, DocumentData } from "firebase/firestore";
 import { Plus, ArrowDownCircle, ArrowUpCircle, RefreshCw, Calendar, Trash2, Info, User } from "lucide-react";
 import { useAuth } from "@/lib/context/AuthContext";
 import { KasRepository } from "@/lib/repositories/kasRepository";
-import { KasService } from "@/lib/services/kasService";
 import { PetugasService } from "@/lib/services/petugasService";
 import { PetugasWithWarga } from "@/types/petugas";
 import { KasTransaction, KasSummary } from "@/types/kas";
-import { formatRupiah } from "@/lib/utils/exportUtils";
+import { formatRupiah } from "@/lib/utils/format";
 import AddTransactionModal from "@/components/kas/AddTransactionModal";
 import SyncJimpitanModal from "@/components/kas/SyncJimpitanModal";
+
+const PAGE_SIZE = 20;
 
 export default function KasPage() {
   const { user } = useAuth();
   const [transactions, setTransactions] = useState<KasTransaction[]>([]);
   const [petugasMap, setPetugasMap] = useState<Record<string, PetugasWithWarga>>({});
   const [summary, setSummary] = useState<KasSummary>({ totalMasuk: 0, totalKeluar: 0, saldo: 0 });
+  const [totalRecords, setTotalRecords] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
   const [isSyncModalOpen, setIsSyncModalOpen] = useState(false);
+  const cursorRef = useRef<QueryDocumentSnapshot<DocumentData> | null>(null);
+
+  // Muat halaman pertama + ringkasan seluruh masa (agregat server).
+  const loadFirstPage = useCallback(async () => {
+    setLoading(true);
+    try {
+      const [page, aggregate] = await Promise.all([
+        KasRepository.getTransactionsPage(PAGE_SIZE),
+        KasRepository.getSummaryAggregate(),
+      ]);
+      setTransactions(page.transactions);
+      cursorRef.current = page.lastDoc;
+      setHasMore(page.hasMore);
+      setSummary({
+        totalMasuk: aggregate.totalMasuk,
+        totalKeluar: aggregate.totalKeluar,
+        saldo: aggregate.saldo,
+      });
+      setTotalRecords(aggregate.totalRecords);
+    } catch (err) {
+      console.error("Gagal load transaksi kas:", err);
+    } finally {
+      setLoading(false);
+    }
+  }, []);
 
   useEffect(() => {
-    const loadInitialData = async () => {
-      setLoading(true);
+    const loadPetugas = async () => {
       try {
         const petugasList = await PetugasService.getAll();
         const map: Record<string, PetugasWithWarga> = {};
@@ -33,21 +62,33 @@ export default function KasPage() {
         console.error("Gagal load petugas:", err);
       }
     };
+    loadPetugas();
+    loadFirstPage();
+  }, [loadFirstPage]);
 
-    loadInitialData();
-    const unsubscribe = KasRepository.observeTransactions((txs) => {
-      setTransactions(txs);
-      setSummary(KasService.calculateSummary(txs));
-      setLoading(false);
-    });
-
-    return () => unsubscribe();
-  }, []);
-
+  const handleLoadMore = async () => {
+    if (loadingMore || !hasMore) return;
+    setLoadingMore(true);
+    try {
+      const page = await KasRepository.getTransactionsPage(PAGE_SIZE, cursorRef.current);
+      setTransactions(prev => [...prev, ...page.transactions]);
+      cursorRef.current = page.lastDoc;
+      setHasMore(page.hasMore);
+    } catch (err) {
+      console.error("Gagal load halaman berikutnya:", err);
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   const handleDelete = async (id: string) => {
     if (confirm("Apakah Anda yakin ingin menghapus transaksi ini?")) {
-      await KasRepository.deleteTransaction(id);
+      try {
+        await KasRepository.deleteTransaction(id);
+        await loadFirstPage();
+      } catch (err) {
+        alert(err instanceof Error ? err.message : "Gagal menghapus transaksi.");
+      }
     }
   };
 
@@ -130,7 +171,7 @@ export default function KasPage() {
           <div className="flex items-center justify-between px-1">
             <h2 className="text-lg font-extrabold text-slate-100 tracking-tight">Riwayat Transaksi</h2>
             <span className="text-[10px] font-black bg-slate-800 text-slate-400 px-2.5 py-1 rounded-full uppercase tracking-widest">
-              {transactions.length} Records
+              {totalRecords} Records
             </span>
           </div>
 
@@ -213,6 +254,16 @@ export default function KasPage() {
               })}
             </div>
           )}
+
+          {hasMore && (
+            <button
+              onClick={handleLoadMore}
+              disabled={loadingMore}
+              className="w-full bg-slate-900/50 hover:bg-slate-800 text-indigo-400 border border-slate-700/50 rounded-2xl px-5 py-3 text-xs font-black uppercase tracking-widest transition-all active:scale-95 disabled:opacity-50"
+            >
+              {loadingMore ? "Memuat..." : "Muat Berikutnya"}
+            </button>
+          )}
         </div>
 
       </div>
@@ -220,12 +271,12 @@ export default function KasPage() {
       {/* Modals */}
       <AddTransactionModal
         isOpen={isAddModalOpen}
-        onClose={() => setIsAddModalOpen(false)}
+        onClose={() => { setIsAddModalOpen(false); loadFirstPage(); }}
         petugasId={user?.petugas_id || ""}
       />
       <SyncJimpitanModal
         isOpen={isSyncModalOpen}
-        onClose={() => setIsSyncModalOpen(false)}
+        onClose={() => { setIsSyncModalOpen(false); loadFirstPage(); }}
         petugasId={user?.petugas_id || ""}
       />
     </div>
